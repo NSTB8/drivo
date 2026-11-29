@@ -1,7 +1,6 @@
 """Fixtures partilhadas para os testes do sistema NBRLux."""
 
 import sqlite3
-import tempfile
 import os
 from pathlib import Path
 from typing import Generator
@@ -15,24 +14,14 @@ def temp_db(tmp_path, monkeypatch) -> Generator[str, None, None]:
     """Base de dados SQLite temporária com schema inicializado."""
     db_file = str(tmp_path / "test.db")
 
-    monkeypatch.setenv("DATABASE_PATH", db_file)
-    monkeypatch.setenv("DATABASE_KEY", "")
-
-    # Importar após monkeypatch para que settings use o novo valor
+    # Monkeypatch settings antes de importar database
     from config.settings import settings
     monkeypatch.setattr(settings, "database_path", db_file)
     monkeypatch.setattr(settings, "database_key", "")
 
-    # Executar migrations
-    migrations_dir = Path(__file__).parent.parent / "schemas" / "migrations"
-    conn = sqlite3.connect(db_file)
-    conn.row_factory = sqlite3.Row
-
-    for sql_file in sorted(migrations_dir.glob("*.sql")):
-        conn.executescript(sql_file.read_text())
-
-    conn.commit()
-    conn.close()
+    # Executar migrations (usa settings.database_path que já foi patchado)
+    from core.database import run_migrations
+    run_migrations()
 
     yield db_file
 
