@@ -6,8 +6,9 @@ import sys
 from contextlib import asynccontextmanager
 
 import uvicorn
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Header
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 
 from config.settings import settings
 from core.database import get_db, run_migrations
@@ -116,6 +117,65 @@ app = FastAPI(
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+
+@app.get("/")
+async def serve_dashboard():
+    """Dashboard web — Centro de Controlo NBRLux."""
+    html_path = Path(__file__).parent / "dashboard" / "index.html"
+    return FileResponse(str(html_path), media_type="text/html")
+
+
+@app.get("/api/status")
+async def api_status():
+    """Estado completo do sistema para o dashboard."""
+    if not _boss:
+        return {"system": "offline", "agents": {}, "queue_count": 0,
+                "daily_cost_usd": 0, "budget_usd": 5, "cost_pct": 0}
+
+    cost_summary = cost_tracker.summary()
+    queue = ApprovalQueue()
+    pending = queue.get_pending()
+    audit = AuditLogger()
+    recent = audit.get_recent_logs(limit=200)
+
+    agent_last_active: dict[str, str] = {}
+    agent_calls: dict[str, int] = {}
+    for entry in recent:
+        aid = entry.get("agent_id", "")
+        if aid:
+            if aid not in agent_last_active:
+                agent_last_active[aid] = entry.get("created_at", "")
+            agent_calls[aid] = agent_calls.get(aid, 0) + 1
+
+    agent_names = list(_boss._agents.keys()) + ["boss"]
+    agents_info = {
+        name: {
+            "status": "idle",
+            "calls_today": agent_calls.get(name, 0),
+            "last_active": agent_last_active.get(name),
+            "cost_usd": cost_summary["per_agent"].get(name, 0.0),
+        }
+        for name in agent_names
+    }
+
+    return {
+        "system": "online",
+        "agents": agents_info,
+        "queue_count": len(pending),
+        "daily_cost_usd": cost_summary["daily_total_usd"],
+        "budget_usd": cost_summary["daily_limit_usd"],
+        "cost_pct": cost_summary["utilization_pct"],
+        "environment": settings.environment,
+    }
+
+
+@app.get("/api/activity")
+async def api_activity(limit: int = 30):
+    """Actividade recente para o dashboard."""
+    audit = AuditLogger()
+    entries = audit.get_recent_logs(limit=min(limit, 100))
+    return {"entries": entries}
+
 
 @app.get("/health")
 async def health():
