@@ -1,7 +1,8 @@
 """Configurações globais do sistema — carregadas a partir de variáveis de ambiente."""
 
+import json
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
+from pydantic import Field, field_validator
 
 
 class Settings(BaseSettings):
@@ -21,6 +22,16 @@ class Settings(BaseSettings):
         default_factory=list,
         description="Lista de chat IDs autorizados",
     )
+
+    @field_validator("telegram_allowed_users", mode="before")
+    @classmethod
+    def parse_allowed_users(cls, v):
+        if isinstance(v, list):
+            return v
+        s = str(v).strip()
+        if s.startswith("["):
+            return json.loads(s)
+        return [int(x.strip()) for x in s.split(",") if x.strip()]
 
     # ── Base de dados ─────────────────────────────────────────────────────────
     database_path: str = Field(default="./data/nbrlux.db")

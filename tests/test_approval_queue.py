@@ -37,7 +37,7 @@ def test_approve_action(sample_approval):
 
     item = q.get_by_id(approval_id)
     assert item["status"] == "approved"
-    assert item["decided_by"] == "admin_123"
+    assert item["resolved_by"] == "admin_123"
 
 
 def test_reject_action(sample_approval):
@@ -50,60 +50,56 @@ def test_reject_action(sample_approval):
     assert item["status"] == "rejected"
 
 
-def test_auto_approve_small_value(temp_db, sample_approval):
+def test_auto_approve_small_value(temp_db):
     """Encomenda de baixo valor a fornecedor frequente deve ser auto-aprovada."""
-    import sqlite3
-    from config.settings import settings
+    import uuid
 
-    # Registar fornecedor com 5 utilizações
     conn = sqlite3.connect(temp_db)
     conn.row_factory = sqlite3.Row
+    # Fornecedor com 5 utilizações
     conn.execute(
         "INSERT INTO suppliers(id, name, category, times_used) VALUES (?,?,?,?)",
         ("sup-1", "TestFornecedor Lda", "material", 5),
     )
-    conn.commit()
-    conn.close()
-
-    q = _make_queue()
-    # Valor abaixo do limite (€100) e fornecedor com 5 usos (>= 3)
-    payload = {
-        "supplier": "TestFornecedor Lda",
-        "value": 50.0,
-        "unit_price": 50.0,
-        "description": "Material de teste",
-    }
-    result = q._check_auto_approvable_order(payload)
-    assert result is True
-
-
-def test_no_auto_approve_large_value(temp_db):
-    """Encomenda de valor elevado não deve ser auto-aprovada."""
-    import sqlite3
-
-    conn = sqlite3.connect(temp_db)
+    # Histórico de preços (necessário para calcular média)
     conn.execute(
-        "INSERT INTO suppliers(id, name, category, times_used) VALUES (?,?,?,?)",
-        ("sup-2", "FornecedorGrande Lda", "equipamento", 10),
+        "INSERT INTO price_history(id, supplier_id, material, unit_price, quantity, date) "
+        "VALUES (?,?,?,?,?,date('now'))",
+        (str(uuid.uuid4()), "sup-1", "cabo_eletrico", 48.0, 1.0),
     )
     conn.commit()
     conn.close()
 
     q = _make_queue()
+    # Payload com campos correctos; valor €50 < €100 e fornecedor com 5 usos (>= 3)
     payload = {
-        "supplier": "FornecedorGrande Lda",
-        "value": 500.0,
-        "unit_price": 500.0,
-        "description": "Equipamento caro",
+        "supplier_id": "sup-1",
+        "material": "cabo_eletrico",
+        "unit_price": 50.0,
+        "quantity": 1.0,
     }
     result = q._check_auto_approvable_order(payload)
-    assert result is False
+    ok, reason = result
+    assert ok is True
+    assert reason is not None
+
+
+def test_no_auto_approve_large_value(temp_db):
+    """Encomenda de valor elevado não deve ser auto-aprovada."""
+    q = _make_queue()
+    # unit_price * quantity = 500 > 100 → rejeita imediatamente
+    payload = {
+        "supplier_id": "sup-2",
+        "material": "quadro_eletrico",
+        "unit_price": 500.0,
+        "quantity": 1.0,
+    }
+    ok, reason = q._check_auto_approvable_order(payload)
+    assert ok is False
 
 
 def test_no_auto_approve_new_supplier(temp_db):
     """Encomenda a fornecedor novo (< 3 usos) não deve ser auto-aprovada."""
-    import sqlite3
-
     conn = sqlite3.connect(temp_db)
     conn.execute(
         "INSERT INTO suppliers(id, name, category, times_used) VALUES (?,?,?,?)",
@@ -114,13 +110,13 @@ def test_no_auto_approve_new_supplier(temp_db):
 
     q = _make_queue()
     payload = {
-        "supplier": "FornecedorNovo Lda",
-        "value": 30.0,
+        "supplier_id": "sup-3",
+        "material": "cabo_eletrico",
         "unit_price": 30.0,
-        "description": "Material barato",
+        "quantity": 1.0,
     }
-    result = q._check_auto_approvable_order(payload)
-    assert result is False
+    ok, reason = q._check_auto_approvable_order(payload)
+    assert ok is False
 
 
 def test_get_pending_excludes_resolved(sample_approval):

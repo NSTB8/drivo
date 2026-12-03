@@ -11,8 +11,7 @@ from fastapi import FastAPI, HTTPException, Request, Header
 from fastapi.responses import JSONResponse, FileResponse
 
 from config.settings import settings
-from core.database import get_db, run_migrations
-from core.memory import SharedMemory
+from core.database import run_migrations
 from core.approval_queue import ApprovalQueue
 from core.audit import AuditLogger
 from core.cost_tracker import cost_tracker
@@ -38,11 +37,7 @@ logger = logging.getLogger(__name__)
 
 def build_agent_system() -> BossAgent:
     """Constrói e regista todos os agentes."""
-    memory = SharedMemory()
-    queue = ApprovalQueue()
-    audit = AuditLogger()
-
-    boss = BossAgent(memory, queue, audit, cost_tracker)
+    boss = BossAgent()
 
     for AgentClass in [
         ObrasAgent,
@@ -53,8 +48,7 @@ def build_agent_system() -> BossAgent:
         DigitalAgent,
         DirecaoAgent,
     ]:
-        agent = AgentClass(memory, queue, audit, cost_tracker)
-        boss.register_agent(agent)
+        boss.register_agent(AgentClass())
 
     logger.info(f"Sistema de agentes iniciado — {len(boss._agents)} agentes registados.")
     return boss
@@ -73,8 +67,7 @@ async def lifespan(app: FastAPI):
     global _boss, _telegram_bot
 
     # Migrações de BD
-    with get_db() as conn:
-        run_migrations(conn)
+    run_migrations()
 
     # Agentes
     _boss = build_agent_system()

@@ -11,13 +11,13 @@ logger = logging.getLogger(__name__)
 # Preços por modelo (USD por milhão de tokens)
 # Actualizar quando os preços mudarem
 MODEL_PRICES: dict[str, dict[str, float]] = {
-    "claude-haiku-3-5": {
-        "input": 0.08,
-        "output": 0.40,
-        "cache_write": 0.10,
-        "cache_read": 0.008,
+    "claude-haiku-5-5": {
+        "input": 0.10,
+        "output": 0.50,
+        "cache_write": 0.125,
+        "cache_read": 0.01,
     },
-    "claude-sonnet-4-5": {
+    "claude-sonnet-4-6": {
         "input": 3.00,
         "output": 15.00,
         "cache_write": 3.75,
@@ -25,10 +25,10 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     },
     # Alias de conveniência
     "haiku": {
-        "input": 0.08,
-        "output": 0.40,
-        "cache_write": 0.10,
-        "cache_read": 0.008,
+        "input": 0.10,
+        "output": 0.50,
+        "cache_write": 0.125,
+        "cache_read": 0.01,
     },
     "sonnet": {
         "input": 3.00,
@@ -62,7 +62,7 @@ def calculate_cost(
     tokens_cache_read: int = 0,
 ) -> CallCost:
     """Calcula o custo de uma chamada à API Claude."""
-    prices = MODEL_PRICES.get(model, MODEL_PRICES["claude-haiku-3-5"])
+    prices = MODEL_PRICES.get(model, MODEL_PRICES["claude-haiku-5-5"])
 
     cost = (
         (tokens_in / 1_000_000) * prices["input"]

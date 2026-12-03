@@ -85,8 +85,10 @@ def test_boss_unknown_agent_fallback(mock_anthropic):
     """Se classificação retornar agente desconhecido, boss responde directamente."""
     boss = _make_boss(mock_anthropic)
 
-    with patch.object(boss, "_classify", return_value="agente_inexistente"):
-        result = boss.handle("pergunta genérica", "user_123")
+    with patch.object(boss, "_classify", return_value="agente_inexistente"), \
+         patch.object(boss, "call_claude", return_value="Resposta directa do Boss"):
+        result = boss.route("pergunta genérica", "user_123")
 
     # Deve retornar alguma resposta sem levantar excepção
     assert isinstance(result, str)
+    assert len(result) > 0

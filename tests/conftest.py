@@ -54,12 +54,17 @@ def mock_anthropic():
 def sample_approval() -> dict:
     """Payload de aprovação de exemplo para testes."""
     return {
-        "action_type": "colocar_encomenda",
         "agent_id": "obras",
-        "user_id": "123456",
+        "action_type": "colocar_encomenda",
+        "action_title": "Encomenda de material eléctrico",
+        "action_description": "Cabo eléctrico e tomadas para obra de teste",
         "payload": {
-            "supplier": "TestFornecedor Lda",
-            "value": 50.0,
-            "description": "Material de teste para obra",
+            "supplier_id": "sup-test",
+            "material": "cabo_eletrico",
+            "unit_price": 50.0,
+            "quantity": 1.0,
         },
+        "requester": "obras_agent",
+        "priority": 1,
+        "expires_hours": 48.0,
     }

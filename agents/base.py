@@ -21,8 +21,8 @@ from core.exceptions import (
 logger = logging.getLogger(__name__)
 
 # Modelos disponíveis
-MODEL_HAIKU = "claude-haiku-3-5-20241022"
-MODEL_SONNET = "claude-sonnet-4-5"
+MODEL_HAIKU = "claude-haiku-5-5"
+MODEL_SONNET = "claude-sonnet-4-6"
 
 # Contexto da empresa — colocado em cache para reduzir custo
 _COMPANY_CONTEXT_CACHE: Optional[str] = None
